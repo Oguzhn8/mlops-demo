@@ -1,0 +1,15 @@
+artifact_uri: file:C:/Users/Oguzhan Karaarslan/Desktop/repos/mlops-demo/mlruns/448339457556383288/08131fe8298d46f8a1b6100b38ceb3e4/artifacts
+end_time: 1755428715847
+entry_point_name: ''
+experiment_id: '448339457556383288'
+lifecycle_stage: active
+run_id: 08131fe8298d46f8a1b6100b38ceb3e4
+run_name: efficient-snail-675
+run_uuid: 08131fe8298d46f8a1b6100b38ceb3e4
+source_name: ''
+source_type: 4
+source_version: ''
+start_time: 1755428715535
+status: 3
+tags: []
+user_id: Oguzhan Karaarslan

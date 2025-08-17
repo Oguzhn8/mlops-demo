@@ -1,0 +1,32 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: iris-demo
+  namespace: mlops
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: iris-demo
+  template:
+    metadata:
+      labels:
+        app: iris-demo
+    spec:                    # <── Pod spec starts here
+      imagePullSecrets:      # <── add here
+        - name: ghcr-pull    # <── reference your secret
+      containers:
+        - name: api
+          image: ghcr.io/oguzhn8181/mlops-demo:latest   # replace with your pushed image/tag
+          ports:
+            - containerPort: 8000
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 3
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 10

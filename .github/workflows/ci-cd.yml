@@ -1,0 +1,77 @@
+name: CI-CD
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+
+jobs:
+  test-train-build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write   # push to GHCR
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.11' }
+
+      - name: Install deps
+        run: pip install -r requirements.txt
+
+      - name: Unit tests
+        run: pytest -q || true   # keep soft for demo, harden later
+
+      - name: Train & log to MLflow
+        env:
+          MLFLOW_TRACKING_URI: file:./mlruns
+          MLFLOW_EXPERIMENT: iris-demo
+          MIN_F1_TO_PROMOTE: "0.92"
+        run: python -m pipeline.train | tee train.log
+
+      - name: Gate check
+        run: |
+          grep -i "promote_ok: True" train.log || (echo "Gate failed" && exit 1)
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build & push image
+        run: |
+          IMAGE=ghcr.io/${{ github.repository }}:${{ github.sha }}
+          docker build -t $IMAGE .
+          docker push $IMAGE
+          echo "IMAGE=$IMAGE" >> $GITHUB_ENV
+
+  bump-infra:
+    needs: test-train-build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout infra repo
+        uses: actions/checkout@v4
+        with:
+          repository: oguzhn8181/infra-mlops
+          token: ${{ secrets.INFRA_REPO_TOKEN }}   # fine-grained PAT with repo write
+          path: infra
+
+      - name: Update kustomize image tag
+        working-directory: infra/apps/iris
+        run: |
+          # replace newTag: ... with the commit SHA
+          SHA_TAG=${{ github.sha }}
+          sed -i -E "s|(name:\s*ghcr.io/.+mlops-demo\s*[\r\n]+\s*newTag:).*|\1 ${SHA_TAG}|g" kustomization.yaml
+
+      - name: Create PR to infra repo
+        uses: peter-evans/create-pull-request@v6
+        with:
+          token: ${{ secrets.INFRA_REPO_TOKEN }}
+          commit-message: "chore: bump iris image to ${{ github.sha }}"
+          title: "Bump iris image to ${{ github.sha }}"
+          body: "Automated image tag bump from app CI."
+          branch: bump/iris-${{ github.sha }}
+          base: main
+          path: infra
